@@ -11,7 +11,7 @@ Obtenir une image Debian :
 
 Bootable en UEFI
 
-Compatible Mender A/B (4 partitions)
+Compatible Mender A/B (2 partitions)
 
 Correctement configurée (hostname, locales FR, clavier FR)
 
@@ -38,11 +38,11 @@ Le système Debian complet se trouvait dans rootfsB (p3), pas dans p2.
 
 Hostname + fichier hosts corrigés.
 
-Locales FR générées (fr_FR.UTF-8).
+Locales FR générées (fr\_FR.UTF-8).
 
 Clavier configuré en AZERTY.
 
-✔️ 4. Réseau & SSH
+✔️ 4. Réseau \& SSH
 
 Détection interface Ethernet (DHCP).
 
@@ -76,3 +76,4 @@ En UEFI propre
 Avec un rootfs fonctionnel (Mender B)
 
 Un système Debian stable, propre et prêt pour un environnement industriel.
+
