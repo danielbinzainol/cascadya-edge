@@ -1,0 +1,30 @@
+---
+- name: Provisioning Cascadya Edge
+  hosts: all
+  become: yes
+  tasks:
+    - name: Mise à jour des paquets
+      apt:
+        update_cache: yes
+        name: [curl, wget, parted, efibootmgr, network-manager]
+        state: present
+
+    # --- Docker ---
+    - name: Installation Docker (simplifiée)
+      shell: curl -fsSL https://get.docker.com | sh
+      args:
+        creates: /usr/bin/docker
+
+    # --- Watchdog Hardware (Fitlet3) ---
+    - name: Configuration Watchdog Systemd
+      lineinfile:
+        path: /etc/systemd/system.conf
+        regexp: '^#?RuntimeWatchdogSec='
+        line: 'RuntimeWatchdogSec=60'
+        state: present
+
+    - name: Chargement module Intel TCO
+      lineinfile:
+        path: /etc/modules
+        line: 'iTCO_wdt'
+        state: present
