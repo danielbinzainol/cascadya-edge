@@ -1,0 +1,13 @@
+[Unit]
+Description=Passerelle Modbus vers MQTT
+After=network.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/bin/python3 /usr/local/bin/modbus-gateway.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

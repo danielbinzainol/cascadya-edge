@@ -1,21 +1,87 @@
 ---
-- name: Provisioning Cascadya Edge
+- name: Provisioning Cascadya Edge (Industrial Release)
   hosts: all
   become: yes
+  vars:
+    target_user: "cascadya"
+
   tasks:
-    - name: Mise à jour des paquets
+    # --- 1. PRÉPARATION SYSTÈME ---
+    - name: Mise à jour du cache APT
       apt:
         update_cache: yes
-        name: [curl, wget, parted, efibootmgr, network-manager]
+        cache_valid_time: 3600
+
+    - name: Installation des outils de base et réseau
+      apt:
+        name:
+          - curl
+          - wget
+          - parted
+          - efibootmgr
+          - network-manager
+          - net-tools       # Pour ifconfig
+          - ifupdown        # Gestion interfaces
+          - openssh-server  # Vital pour l'accès distant
+          - rsync
+          - sudo
+          - gnupg
+          - apt-transport-https
+          - ca-certificates
+          - console-setup        # Pour le clavier
+          - keyboard-configuration # Pour le clavier
+          - locales              # Pour la langue
         state: present
 
-    # --- Docker ---
-    - name: Installation Docker (simplifiée)
+    # --- 2. CORRECTION LANGUE & CLAVIER (AZERTY) ---
+    - name: Génération de la locale FR
+      locale_gen:
+        name: fr_FR.UTF-8
+        state: present
+
+    - name: Configuration du clavier en Français (AZERTY)
+      debconf:
+        name: keyboard-configuration
+        question: keyboard-configuration/layoutcode
+        value: 'fr'
+        vtype: string
+
+    # --- 3. DOCKER (Installation & Droits) ---
+    - name: Installation Docker (Script officiel)
       shell: curl -fsSL https://get.docker.com | sh
       args:
         creates: /usr/bin/docker
 
-    # --- Watchdog Hardware (Fitlet3) ---
+    - name: Ajout de l'utilisateur au groupe Docker (Sans sudo)
+      user:
+        name: "{{ target_user }}"
+        groups: docker
+        append: yes
+
+    # --- 4. MENDER (DÉSACTIVÉ - Sera géré par mender-convert à l'étape 3) ---
+    # Cette étape est commentée pour permettre la validation V1.0 sans erreur 403.
+    # L'installation de Mender se fera lors de la conversion de l'image.
+    
+    # - name: Téléchargement et conversion de la clé GPG Mender
+    #   shell: curl -fsSL https://downloads.mender.io/repos/debian/gpg | gpg --dearmor -o /usr/share/keyrings/mender-archive-keyring.gpg
+    #   args:
+    #     creates: /usr/share/keyrings/mender-archive-keyring.gpg
+
+    # - name: Ajout du dépôt Mender
+    #   lineinfile:
+    #     path: /etc/apt/sources.list.d/mender.list
+    #     line: "deb [signed-by=/usr/share/keyrings/mender-archive-keyring.gpg] https://downloads.mender.io/repos/debian bookworm main"
+    #     create: yes
+
+    # - name: Installation du Client Mender et Add-ons
+    #   apt:
+    #     update_cache: yes
+    #     name: 
+    #       - mender-client
+    #       - mender-connect
+    #     state: present
+
+    # --- 5. HARDWARE (Watchdog Fitlet3) ---
     - name: Configuration Watchdog Systemd
       lineinfile:
         path: /etc/systemd/system.conf
@@ -27,4 +93,11 @@
       lineinfile:
         path: /etc/modules
         line: 'iTCO_wdt'
+        state: present
+
+    # --- 6. FIX RESEAU ---
+    - name: Correction hostname dans /etc/hosts
+      lineinfile:
+        path: /etc/hosts
+        line: "127.0.1.1       cascadya"
         state: present

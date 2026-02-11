@@ -4,10 +4,6 @@ packer {
       version = ">= 1.0.0"
       source  = "github.com/hashicorp/qemu"
     }
-    ansible = {
-      version = ">= 1.1.0"
-      source  = "github.com/hashicorp/ansible"
-    }
   }
 }
 
@@ -18,15 +14,19 @@ variable "ssh_password" { type = string }
 variable "ovmf_code"    { type = string }
 variable "ovmf_vars"    { type = string }
 
-source "qemu" "debian-uefi" {
+source "qemu" "debian-base" {
+  # --- SOURCE : ISO INTERNET ---
   iso_url      = var.iso_url
   iso_checksum = var.iso_checksum
 
-  output_directory = "output-debian-uefi"
+  # --- SORTIE INTERMÉDIAIRE ---
+  output_directory = "output-debian-base"
+  vm_name          = "debian-base.img"
+  
   shutdown_command = "echo '${var.ssh_password}' | sudo -S shutdown -P now"
   disk_size        = "8G"
   format           = "raw"
-  accelerator      = "kvm"
+  accelerator      = "none"
   headless         = false
 
   efi_boot          = true
@@ -35,15 +35,22 @@ source "qemu" "debian-uefi" {
 
   ssh_username = var.ssh_username
   ssh_password = var.ssh_password
-  ssh_timeout  = "30m"
+  
+  # --- TIMEOUT CRITIQUE POUR SANS ACCÉLÉRATION ---
+  # On laisse 1h30 à Debian pour s'installer tranquillement
+  ssh_timeout  = "1h30m"
 
-  memory = 2048
-  cpus   = 2
+  # --- CONFIG STABLE ---
+  # 1 CPU pour éviter le crash "RCU Stall"
+  # 4GB RAM pour compenser la lenteur CPU
+  memory = 4096
+  cpus   = 1
 
-  boot_wait = "5s"
+  boot_wait = "20s"
   boot_command = [
+    "<wait><wait><wait>",
     "c",
-    "<wait>",
+    "<wait><wait>",
     "linux /install.amd/vmlinuz ",
     "auto=true ",
     "priority=critical ",
@@ -51,7 +58,9 @@ source "qemu" "debian-uefi" {
     "domain=local ",
     "hostname=cascadya ",
     "--- <enter>",
+    "<wait><wait>",
     "initrd /install.amd/initrd.gz<enter>",
+    "<wait><wait>",
     "boot<enter>"
   ]
 
@@ -59,23 +68,8 @@ source "qemu" "debian-uefi" {
 }
 
 build {
-  sources = ["source.qemu.debian-uefi"]
+  sources = ["source.qemu.debian-base"]
 
-  provisioner "ansible" {
-    playbook_file = "ansible/site.yml"
-    user          = var.ssh_username
-    use_proxy     = false
-    extra_arguments = [
-      "--extra-vars",
-      "ansible_password=${var.ssh_password} ansible_become_pass=${var.ssh_password} ansible_ssh_common_args='-o StrictHostKeyChecking=no'"
-    ]
-  }
-
-provisioner "shell" {
-  inline = [
-    "sudo apt-get clean",
-    "sudo rm -rf /var/lib/apt/lists/*",
-    "sudo bash -c 'rm -f /root/.bash_history /home/*/.bash_history'"
-  ]
-}
+  # AUCUN PROVISIONER ICI
+  # Juste l'installation de l'OS.
 }
